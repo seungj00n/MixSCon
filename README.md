@@ -145,8 +145,6 @@ For class-reference evaluation, add a `class_mixup` checkpoint to the JSON. Fig.
 
 ## Reproducibility
 
-Manuscript code version: commit `[FULL_FINAL_COMMIT_HASH]`; URL: `[COMMIT_URL]`.
-
 AMC patient identifiers and exact patient-level split manifests remain private. Split preparation code and CSV templates are provided.
 
 | Experiment | Seed |
