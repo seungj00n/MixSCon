@@ -36,7 +36,7 @@ data/ weights/ outputs/ Local inputs and results (Git-ignored)
 
 ## Data preparation
 
-- AMC images, annotations, identifiers and split membership remain private. Prepare manifests locally using authorized data.
+- AMC: prepare manifests locally using authorized images and annotations.
 - TCGA: all 46 TCGA-LUAD slides with masks in [CellOMaps](https://github.com/Arwa-AlRubaian/CellOMaps). Download slides from [GDC](https://portal.gdc.cancer.gov/).
 - DHMC slides: [Dartmouth Lung Cancer Histology Dataset](https://bmirds.github.io/LungCancer/). Evaluation also requires the study's region annotations and selected-slide manifest, which are separate from this repository.
 
@@ -56,7 +56,15 @@ Fill a local copy of `splits/folds.example.csv` as `data/folds.csv`: `sample_id,
 python -m preprocessing.prepare_splits --manifest data/folds.csv --data-root data/tiles --output-dir data/cv
 ```
 
-This checks patient/WSI separation and copies tiles into `Round1/train/1_acinar/` through `Round5/val/6_solid/`, plus `test/<class>/`, under `data/cv`. Templates describe the format; original AMC splits remain private.
+The `prepare_splits` utility validates patient/WSI separation in the supplied manifest and creates `Round1` through `Round5`, plus `test/<class>/`.
+
+For the original CSV-based routine, supply `Round,Split,Class,Case,Counts` and source PNG tiles under `train/<class>/`:
+
+```bash
+python -m preprocessing.create_cv_folders --data-root data/source --split-csv data/case_folds.csv --output-dir data/cv_original --seed 42
+```
+
+This creates `Round1` through `Round5` from the supplied CSV and reports tile counts. Seed 42 controls tile sampling. Prepare `test/<class>/` separately.
 
 ## Training
 
@@ -134,6 +142,19 @@ These are the original Fig. 4 settings. Coordinates come from original `WSI_clas
 | `evaluate.py` and Excel | Per-class AUCs and tile prediction CSVs | Fig. 3(a), Table X |
 
 For class-reference evaluation, add a `class_mixup` checkpoint to the JSON. Fig. 3(a) and Table X were prepared in Excel using per-class AUCs and prediction CSVs. The CSVs include filenames, true/predicted classes, confidence and all six probabilities.
+
+## Reproducibility
+
+Manuscript code version: commit `[FULL_FINAL_COMMIT_HASH]`; URL: `[COMMIT_URL]`.
+
+AMC patient identifiers and exact patient-level split manifests remain private. Split preparation code and CSV templates are provided.
+
+| Experiment | Seed |
+|---|---:|
+| MixSCon CE/FL training (saved checkpoints) | 2025 |
+| Ding, Alsubaie, CellOMaps and Table VII training (script settings) | 42 |
+| CSV-based tile sampling | 42 |
+| Within-WSI bootstrap (1,000 replicates) | 2026 |
 
 ## License and citation
 
