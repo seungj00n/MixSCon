@@ -99,26 +99,25 @@ Both commands accept `--folds 1`, `--experiments 1 2 3 4 5 6`, `--skip-tsne` and
 
 ## Evaluation and WSI analysis
 
-Provide compatible weights separately. Copy `configs/checkpoints.example.json` to `weights/checkpoints.json` and replace its placeholder paths. Fill `splits/tiles.example.csv` locally as `data/AMC.csv`: unique `sample_id`, `label`, `raw_path`, and `cellmap_path` for CellOMaps. Paths are relative to the manifest directory. WSI analysis also needs `patient_id,wsi_id`.
+Provide compatible weights separately. Copy `configs/checkpoints.example.json` to `weights/checkpoints.json` and replace its placeholder paths. Fill `splits/tiles.example.csv` locally as `data/AMC.csv`: unique `sample_id`, `label`, `raw_path`, and `cellmap_path` for CellOMaps. Paths are relative to the manifest directory. For clustered bootstrapping, include a consistent `wsi_id` for each slide or use the original `WSI_class_x_X_y_Y.png` filenames.
 
 The `label` column accepts class names (e.g. `lepidic` or `3_lepidic`) or fixed IDs. TCGA uses `0,2,3,4,5`; do not use compact ImageFolder IDs `0..4`. The ablation evaluator applies `map_labels` automatically to folder names, including when Cribriform is absent.
 
 ```bash
 python evaluate.py --cohort AMC --manifest data/AMC.csv --checkpoint-config weights/checkpoints.json --weights-root weights --output-dir outputs/AMC --device cuda
-python -m analysis.bootstrap --prediction-dir outputs/AMC --output-dir outputs/AMC_wsi --replicates 1000 --seed 2026
 ```
 
-Repeat with `TCGA` and `DHMC` in place of `AMC`, then run:
+Repeat the evaluation for TCGA and DHMC, replacing `AMC` in the cohort, manifest and output paths. Use `--device cpu` for CPU inference. The clustered bootstrap requires all seven models' prediction CSVs in `outputs/AMC/`, `outputs/TCGA/` and `outputs/DHMC/`.
 
 ```bash
-python -m analysis.plot_wsi --amc outputs/AMC_wsi --tcga outputs/TCGA_wsi --dhmc outputs/DHMC_wsi --output-dir outputs/figures
+python -m analysis.wsi_cluster_bootstrap --prediction-dir outputs --output-dir outputs/figures --replicates 2000 --seed 2026
 ```
-
-Evaluation and bootstrap accept `--models mixscon_ce mixscon_fl`; combined plots expect all seven models. CPU inference uses `--device cpu`.
 
 Evaluation reports macro metrics; training summaries use weighted precision/F1. TCGA retains all six outputs: Cribriform predictions count as errors, without probability renormalization. Ding averages three softmax outputs equally.
 
-Bootstrap resamples patches within each fixed WSI using shared indices across models. WSI predictions use mean probabilities; reference labels use the most frequent evaluated patch label, excluding ties. One WSI per patient is required. Percentile intervals describe patch-sampling variability within the observed cohort.
+The WSI-level clustered bootstrap resamples slides with replacement and includes all tiles from each selected slide. All seven models use the same draws. Each replicate computes tile-level macro-AUC over classes with both positive and negative examples. The base seed increases by one for each cohort in the order AMC, TCGA, DHMC.
+
+The script checks each full-cohort macro-AUC against the manuscript (tolerance 0.01). For other datasets, use `--skip-verify` to continue after a mismatch. The earlier within-WSI analysis remains available in `analysis.bootstrap` and `analysis.plot_wsi`.
 
 For Fig. 4, use the prediction CSV from `evaluate.py` or the original CSV with `filename,pred,confidence score` columns:
 
@@ -136,7 +135,7 @@ These are the original Fig. 4 settings. Coordinates come from original `WSI_clas
 | Training scripts, `configs/` | MixSCon: `best_model_round_*.pth`, `cross_validation_results.json`, training plots; baseline-specific checkpoints/metrics | Tables II-III, VIII: training/configuration |
 | `evaluate.py` | `point_estimates.csv`, per-class metrics, tile predictions, ROC and confusion matrices | Tables IV-VI, Fig. 2 |
 | `train_class_mixup.py`, `train_mixscon.py`, `evaluate.py` | Class/patient comparison metrics and ROC | Table IX, Fig. 3(b-d) |
-| `analysis.bootstrap`, `analysis.plot_wsi` | WSI metrics, paired differences, AUC plots | Tables R1-R3, Figs. R1-R2 |
+| `analysis.wsi_cluster_bootstrap` | `macroAUC_mean_CI.csv` (macro-AUC and 95% percentile CIs), `WSI_cluster_bootstrap_macroAUC.png` | WSI-level clustered bootstrap boxplots |
 | `ablation.run_fair_ablation_study`, `ablation.run_fair_ablation_study_evaluate` | Encoder/classifier checkpoints, metrics, ROC and t-SNE | Table VII |
 | `analysis.overlay_patch_wsi` | WSI overlay PNG and settings JSON | Fig. 4 |
 | `evaluate.py` and Excel | Per-class AUCs and tile prediction CSVs | Fig. 3(a), Table X |
@@ -148,11 +147,11 @@ For class-reference evaluation, add a `class_mixup` checkpoint to the JSON. Fig.
 AMC patient identifiers and exact patient-level split manifests remain private. Split preparation code and CSV templates are provided.
 
 | Experiment | Seed |
-|---|---:|
+|---|---|
 | MixSCon CE/FL training (saved checkpoints) | 2025 |
 | Ding, Alsubaie, CellOMaps and Table VII training (script settings) | 42 |
 | CSV-based tile sampling | 42 |
-| Within-WSI bootstrap (1,000 replicates) | 2026 |
+| WSI-level clustered bootstrap (2,000 replicates per cohort) | AMC 2026, TCGA 2027, DHMC 2028 |
 
 ## License and citation
 
